@@ -1,0 +1,37 @@
+// Node asserts for the pure race rules in game/src/logic.js — run: node tests.mjs
+import assert from 'node:assert';
+import { ITEMS, TOTAL_LAPS, lapFromProgress, isFinished, rankRacers, positionOf,
+  driftTier, driftBoostSpeed, bridgeOpen, marketOpen, applyItem, hitTrap, formatTime, ordinal } from './game/src/logic.js';
+const L = 6000;
+assert.equal(ITEMS.length, 6);
+assert.equal(new Set(ITEMS.map(i => i.id)).size, 6);
+assert.equal(lapFromProgress(-50, L), 1);
+assert.equal(lapFromProgress(0, L), 1);
+assert.equal(lapFromProgress(L + 10, L), 2);
+assert.equal(lapFromProgress(2 * L + 10, L), 3);
+assert.equal(lapFromProgress(99 * L, L), TOTAL_LAPS);
+assert.equal(isFinished(3 * L - 1, L), false);
+assert.equal(isFinished(3 * L, L), true);
+const rs = [{id:0,progress:100},{id:1,progress:300},{id:2,progress:200}];
+assert.deepEqual(rankRacers(rs).map(r => r.id), [1,2,0]);
+assert.equal(positionOf(rs, 0), 3);
+assert.equal(driftTier(0.2), 0); assert.equal(driftTier(0.7), 1);
+assert.equal(driftTier(1.5), 2); assert.equal(driftTier(2.6), 3);
+assert.ok(driftBoostSpeed(3) > driftBoostSpeed(2) && driftBoostSpeed(2) > driftBoostSpeed(1));
+assert.equal(bridgeOpen(1), false); assert.equal(bridgeOpen(2), true);
+assert.equal(marketOpen(2), false); assert.equal(marketOpen(3), true);
+const me = { id: 0, progress: 1000, lane: 10, boost: 0, shield: 0, driftCharge: 0 };
+assert.equal(applyItem(me, 'chili', [me]).type, 'boost'); assert.ok(me.boost > 0);
+applyItem(me, 'umbrella', [me]); assert.equal(me.shield, 8);
+applyItem(me, 'tea', [me]); assert.equal(driftTier(me.driftCharge), 3);
+assert.equal(applyItem(me, 'durian', [me]).kind, 'durian');
+assert.equal(applyItem(me, 'banana', [me]).kind, 'banana');
+const near = { id: 1, progress: 1100, shield: 0, stun: 0 }, far = { id: 2, progress: 9000, shield: 0, stun: 0 };
+assert.equal(applyItem(me, 'horn', [me, near, far]).hit, 1);
+assert.ok(near.stun > 0); assert.equal(far.stun, 0);
+const shielded = { shield: 5, stun: 0, spin: 0 };
+assert.equal(hitTrap(shielded, 'durian'), 'blocked'); assert.equal(shielded.shield, 0);
+assert.equal(hitTrap(shielded, 'banana'), 'stunned'); assert.ok(shielded.stun > 0);
+assert.equal(formatTime(65.25), '1:05.3'); assert.equal(formatTime(null), '--:--.-');
+assert.equal(ordinal(1), '1st'); assert.equal(ordinal(2), '2nd'); assert.equal(ordinal(8), '8th');
+console.log('ALL TESTS PASS (lap/item/drift/bridge/market/rank/finish)');
